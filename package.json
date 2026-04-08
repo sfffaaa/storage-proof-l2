@@ -1,0 +1,18 @@
+{
+  "name": "storage-proof-l2",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node:l1": "hardhat node --port 8545",
+    "node:l2": "hardhat node --port 8546"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "hardhat": "^2.19.0"
+  },
+  "dependencies": {
+    "solidity-rlp": "^2.0.8"
+  }
+}
