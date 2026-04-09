@@ -1,4 +1,5 @@
 import { ethers } from "hardhat";
+import { encodeProofNodes } from "../lib/rlp-utils";
 
 async function main() {
   const L1_URL = "http://127.0.0.1:8545";
@@ -53,8 +54,8 @@ async function main() {
   console.log(`Score value from proof: ${BigInt(proof.storageProof[0].value)}`);
 
   // 4. Encode proofs as RLP and send to Chain B Verifier
-  const accountProofRlp = ethers.encodeRlp(proof.accountProof);
-  const storageProofRlp = ethers.encodeRlp(proof.storageProof[0].proof);
+  const accountProofRlp = encodeProofNodes(proof.accountProof);
+  const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
 
   const verifier = new ethers.Contract(
     VERIFIER_ADDR,
