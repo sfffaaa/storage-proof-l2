@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.17;
 
-contract MockMCS {
+contract MockScoreRegistry {
     mapping(address => uint256) public scores;
 
     event ScoreSet(address indexed agent, uint256 score);

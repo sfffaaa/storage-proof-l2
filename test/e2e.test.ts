@@ -3,7 +3,7 @@ import { ethers } from "hardhat";
 import { encodeProofNodes } from "../lib/rlp-utils";
 
 describe("Storage Proof E2E", function () {
-  let mockMCS: any;
+  let mockScoreRegistry: any;
   let oracle: any;
   let verifier: any;
   let owner: any;
@@ -17,8 +17,8 @@ describe("Storage Proof E2E", function () {
     [owner, agent] = await ethers.getSigners();
     agentAddr = await agent.getAddress();
 
-    const MockMCS = await ethers.getContractFactory("MockMCS");
-    mockMCS = await MockMCS.deploy();
+    const MockScoreRegistry = await ethers.getContractFactory("MockScoreRegistry");
+    mockScoreRegistry = await MockScoreRegistry.deploy();
 
     const Oracle = await ethers.getContractFactory("StateRootOracle");
     oracle = await Oracle.deploy(await owner.getAddress());
@@ -26,7 +26,7 @@ describe("Storage Proof E2E", function () {
     const Verifier = await ethers.getContractFactory("ProofVerifier");
     verifier = await Verifier.deploy(await oracle.getAddress());
 
-    await mockMCS.setScore(agentAddr, SCORE);
+    await mockScoreRegistry.setScore(agentAddr, SCORE);
   });
 
   async function getProofAndVerify(targetAgent?: string) {
@@ -52,7 +52,7 @@ describe("Storage Proof E2E", function () {
     );
 
     const proof = await ethers.provider.send("eth_getProof", [
-      await mockMCS.getAddress(),
+      await mockScoreRegistry.getAddress(),
       [storageSlot],
       ethers.toQuantity(blockNumber),
     ]);
@@ -61,7 +61,7 @@ describe("Storage Proof E2E", function () {
     const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
 
     const tx = await verifier.verifyAndCacheScore(
-      await mockMCS.getAddress(),
+      await mockScoreRegistry.getAddress(),
       targetAddr,
       MAPPING_SLOT,
       accountProofRlp,
@@ -96,7 +96,7 @@ describe("Storage Proof E2E", function () {
       )
     );
     const proof = await ethers.provider.send("eth_getProof", [
-      await mockMCS.getAddress(),
+      await mockScoreRegistry.getAddress(),
       [storageSlot],
       ethers.toQuantity(blockNumber),
     ]);
@@ -105,7 +105,7 @@ describe("Storage Proof E2E", function () {
 
     await expect(
       verifier.verifyAndCacheScore(
-        await mockMCS.getAddress(),
+        await mockScoreRegistry.getAddress(),
         agentAddr,
         MAPPING_SLOT,
         accountProofRlp,
@@ -130,7 +130,7 @@ describe("Storage Proof E2E", function () {
       )
     );
     const proof = await ethers.provider.send("eth_getProof", [
-      await mockMCS.getAddress(),
+      await mockScoreRegistry.getAddress(),
       [storageSlot],
       ethers.toQuantity(blockNumber),
     ]);
@@ -139,7 +139,7 @@ describe("Storage Proof E2E", function () {
 
     await expect(
       verifier.verifyAndCacheScore(
-        await mockMCS.getAddress(),
+        await mockScoreRegistry.getAddress(),
         agentAddr,
         MAPPING_SLOT,
         accountProofRlp,
@@ -160,7 +160,7 @@ describe("Storage Proof E2E", function () {
       )
     );
     const proof = await ethers.provider.send("eth_getProof", [
-      await mockMCS.getAddress(),
+      await mockScoreRegistry.getAddress(),
       [storageSlot],
       ethers.toQuantity(blockNumber),
     ]);
@@ -169,7 +169,7 @@ describe("Storage Proof E2E", function () {
 
     await expect(
       verifier.verifyAndCacheScore(
-        await mockMCS.getAddress(),
+        await mockScoreRegistry.getAddress(),
         agentAddr,
         MAPPING_SLOT,
         accountProofRlp,
@@ -182,7 +182,7 @@ describe("Storage Proof E2E", function () {
   it("should cache scores for multiple agents independently", async function () {
     const [, , agent2] = await ethers.getSigners();
     const agent2Addr = await agent2.getAddress();
-    await mockMCS.setScore(agent2Addr, 42);
+    await mockScoreRegistry.setScore(agent2Addr, 42);
 
     await getProofAndVerify();
     await getProofAndVerify(agent2Addr);
@@ -195,7 +195,7 @@ describe("Storage Proof E2E", function () {
     await getProofAndVerify();
     expect(await verifier.getCachedScore(agentAddr)).to.equal(SCORE);
 
-    await mockMCS.setScore(agentAddr, 99);
+    await mockScoreRegistry.setScore(agentAddr, 99);
     await getProofAndVerify();
     expect(await verifier.getCachedScore(agentAddr)).to.equal(99);
   });

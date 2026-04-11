@@ -1,45 +1,41 @@
-# Storage Proof L2
+# storage-proof-l2
 
-Trustlessly verify L1 ERC-8004 MCS credit scores on L2 using Merkle-Patricia storage proofs.
+Trustlessly verify L1 ERC-8004 agent credit scores on L2 using Merkle-Patricia storage proofs.
 
-## How It Works
+## How it works
 
-1. **MockMCS** (Chain A/L1) stores agent credit scores
-2. **Relayer** reads `eth_getProof` from Chain A and pushes state root + proof to Chain B
-3. **ProofVerifier** (Chain B/L2) verifies the Merkle-Patricia proof on-chain and caches the result
+1. **MockScoreRegistry** (Chain A/L1) stores agent credit scores
+2. A relayer fetches a Merkle-Patricia storage proof from Chain A
+3. **StateRootOracle** (Chain B/L2) stores the verified L1 state root
+4. **ProofVerifier** (Chain B/L2) verifies the proof against the state root and caches the result
 
-No oracle needed — verification is purely mathematical (hash chain validation).
+```
+MockScoreRegistry ──proof──→ ProofVerifier
+                              ↑
+                    StateRootOracle (L1 state root)
+```
 
-## Quick Start
+## Contracts
+
+- `MockScoreRegistry.sol` — Simple score registry for Chain A
+- `StateRootOracle.sol` — Stores and updates L1 state roots on Chain B
+- `ProofVerifier.sol` — Verifies Merkle-Patricia proofs and caches agent scores
+
+## Scripts
+
+- `deploy-and-set-score.ts` — Deploy MockScoreRegistry and set a score
+- `relay.ts` — Fetch and relay a storage proof from Chain A to Chain B
+- `deploy-two-chains.ts` — Deploy full two-chain setup
+
+## Development
 
 ```bash
 npm install
-npx hardhat compile
 npx hardhat test
 ```
 
-## Dual-Chain Mode (manual)
+## Environment Variables
 
-Terminal 1: `npm run node:l1`
-Terminal 2: `npm run node:l2`
-Terminal 3: Deploy contracts, then run relayer script
-
-## Architecture
-
-```
-Chain A (L1)          Chain B (L2)
-MockMCS ──proof──→ ProofVerifier
-                   ↑ reads stateRoot
-                   StateRootOracle ←── Relayer pushes
-```
-
-## MPT Verifier
-
-Forked from [LimeChain/extractoor-contracts](https://github.com/LimeChain/extractoor-contracts) (MIT, derived from Lido).
-
-## Path to Production (Base)
-
-1. Replace StateRootOracle with EIP-4788 precompile reads
-2. Point Chain A RPC to Ethereum mainnet/Sepolia
-3. Point Chain B RPC to Base mainnet/Sepolia
-4. ProofVerifier and MPT libs need zero changes
+- `SCORE_REGISTRY_ADDR` — Address of deployed MockScoreRegistry on Chain A
+- `PROOF_VERIFIER_ADDR` — Address of deployed ProofVerifier on Chain B
+- `STATE_ROOT_ORACLE_ADDR` — Address of deployed StateRootOracle on Chain B

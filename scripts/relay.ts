@@ -9,7 +9,7 @@ async function main() {
   const l2Provider = new ethers.JsonRpcProvider(L2_URL);
 
   // Addresses — set after deployment
-  const MOCK_MCS_ADDR = process.env.MOCK_MCS_ADDR!;
+  const SCORE_REGISTRY_ADDR = process.env.SCORE_REGISTRY_ADDR!;
   const ORACLE_ADDR = process.env.ORACLE_ADDR!;
   const VERIFIER_ADDR = process.env.VERIFIER_ADDR!;
   const AGENT_ADDR = process.env.AGENT_ADDR!;
@@ -47,7 +47,7 @@ async function main() {
   );
 
   const proof = await l1Provider.send("eth_getProof", [
-    MOCK_MCS_ADDR,
+    SCORE_REGISTRY_ADDR,
     [storageSlot],
     ethers.toQuantity(blockNumber),
   ]);
@@ -66,7 +66,7 @@ async function main() {
   );
 
   const tx2 = await verifier.verifyAndCacheScore(
-    MOCK_MCS_ADDR,
+    SCORE_REGISTRY_ADDR,
     AGENT_ADDR,
     MAPPING_SLOT,
     accountProofRlp,

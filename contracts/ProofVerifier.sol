@@ -21,7 +21,7 @@ contract ProofVerifier {
     }
 
     function verifyAndCacheScore(
-        address mcsContract,
+        address registryContract,
         address agent,
         uint256 mappingSlot,
         bytes memory accountProofRlp,
@@ -36,7 +36,7 @@ contract ProofVerifier {
 
         // Verify account proof
         StateProofVerifier.Account memory account = StateProofVerifier.extractAccountFromProof(
-            keccak256(abi.encodePacked(mcsContract)),
+            keccak256(abi.encodePacked(registryContract)),
             stateRoot,
             accountProofRlp.toRlpItem().toList()
         );
