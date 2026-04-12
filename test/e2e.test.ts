@@ -1,6 +1,7 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
 import { encodeProofNodes } from "../lib/rlp-utils";
+import { SCORES_MAPPING_SLOT } from "../lib/constants";
 
 describe("Storage Proof E2E", function () {
   let mockScoreRegistry: any;
@@ -10,7 +11,6 @@ describe("Storage Proof E2E", function () {
   let agent: any;
   let agentAddr: string;
 
-  const MAPPING_SLOT = 0;
   const SCORE = 85;
 
   beforeEach(async function () {
@@ -29,12 +29,8 @@ describe("Storage Proof E2E", function () {
     await mockScoreRegistry.setScore(agentAddr, SCORE);
   });
 
-  async function getProofAndVerify(targetAgent?: string) {
-    const targetAddr = targetAgent || agentAddr;
-
-    // Mine a block to ensure state is committed
+  async function fetchProof(targetAddr: string) {
     await ethers.provider.send("evm_mine", []);
-
     const blockNumber = await ethers.provider.getBlockNumber();
     const block = await ethers.provider.send("eth_getBlockByNumber", [
       ethers.toQuantity(blockNumber),
@@ -42,72 +38,58 @@ describe("Storage Proof E2E", function () {
     ]);
     const stateRoot = block.stateRoot;
 
-    await oracle.setStateRoot(blockNumber, stateRoot);
-
     const storageSlot = ethers.keccak256(
       ethers.AbiCoder.defaultAbiCoder().encode(
         ["address", "uint256"],
-        [targetAddr, MAPPING_SLOT]
+        [targetAddr, SCORES_MAPPING_SLOT]
       )
     );
-
     const proof = await ethers.provider.send("eth_getProof", [
       await mockScoreRegistry.getAddress(),
       [storageSlot],
       ethers.toQuantity(blockNumber),
     ]);
 
-    const accountProofRlp = encodeProofNodes(proof.accountProof);
-    const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
+    return {
+      blockNumber,
+      stateRoot,
+      accountProofRlp: encodeProofNodes(proof.accountProof),
+      storageProofRlp: encodeProofNodes(proof.storageProof[0].proof),
+    };
+  }
 
+  async function getProofAndVerify(targetAgent?: string) {
+    const targetAddr = targetAgent || agentAddr;
+    const { blockNumber, stateRoot, accountProofRlp, storageProofRlp } = await fetchProof(targetAddr);
+    await oracle.setStateRoot(blockNumber, stateRoot);
     const tx = await verifier.verifyAndCacheScore(
       await mockScoreRegistry.getAddress(),
       targetAddr,
-      MAPPING_SLOT,
+      SCORES_MAPPING_SLOT,
       accountProofRlp,
       storageProofRlp,
       blockNumber
     );
-
     return { tx, blockNumber };
   }
 
   it("should verify and cache score via storage proof", async function () {
     await getProofAndVerify();
-    const cached = await verifier.getCachedScore(agentAddr);
+    const cached = await verifier.verifiedScores(agentAddr);
     expect(cached).to.equal(SCORE);
     const verifiedAt = await verifier.verifiedAt(agentAddr);
     expect(verifiedAt).to.be.gt(0);
   });
 
   it("should emit ScoreVerified event", async function () {
-    await ethers.provider.send("evm_mine", []);
-    const blockNumber = await ethers.provider.getBlockNumber();
-    const block = await ethers.provider.send("eth_getBlockByNumber", [
-      ethers.toQuantity(blockNumber),
-      false,
-    ]);
-    await oracle.setStateRoot(blockNumber, block.stateRoot);
-
-    const storageSlot = ethers.keccak256(
-      ethers.AbiCoder.defaultAbiCoder().encode(
-        ["address", "uint256"],
-        [agentAddr, MAPPING_SLOT]
-      )
-    );
-    const proof = await ethers.provider.send("eth_getProof", [
-      await mockScoreRegistry.getAddress(),
-      [storageSlot],
-      ethers.toQuantity(blockNumber),
-    ]);
-    const accountProofRlp = encodeProofNodes(proof.accountProof);
-    const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
+    const { blockNumber, stateRoot, accountProofRlp, storageProofRlp } = await fetchProof(agentAddr);
+    await oracle.setStateRoot(blockNumber, stateRoot);
 
     await expect(
       verifier.verifyAndCacheScore(
         await mockScoreRegistry.getAddress(),
         agentAddr,
-        MAPPING_SLOT,
+        SCORES_MAPPING_SLOT,
         accountProofRlp,
         storageProofRlp,
         blockNumber
@@ -118,30 +100,15 @@ describe("Storage Proof E2E", function () {
   });
 
   it("should revert with invalid state root", async function () {
-    await ethers.provider.send("evm_mine", []);
-    const blockNumber = await ethers.provider.getBlockNumber();
+    const { blockNumber, accountProofRlp, storageProofRlp } = await fetchProof(agentAddr);
     const fakeRoot = ethers.keccak256(ethers.toUtf8Bytes("fake"));
     await oracle.setStateRoot(blockNumber, fakeRoot);
-
-    const storageSlot = ethers.keccak256(
-      ethers.AbiCoder.defaultAbiCoder().encode(
-        ["address", "uint256"],
-        [agentAddr, MAPPING_SLOT]
-      )
-    );
-    const proof = await ethers.provider.send("eth_getProof", [
-      await mockScoreRegistry.getAddress(),
-      [storageSlot],
-      ethers.toQuantity(blockNumber),
-    ]);
-    const accountProofRlp = encodeProofNodes(proof.accountProof);
-    const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
 
     await expect(
       verifier.verifyAndCacheScore(
         await mockScoreRegistry.getAddress(),
         agentAddr,
-        MAPPING_SLOT,
+        SCORES_MAPPING_SLOT,
         accountProofRlp,
         storageProofRlp,
         blockNumber
@@ -150,28 +117,13 @@ describe("Storage Proof E2E", function () {
   });
 
   it("should revert with no state root set", async function () {
-    await ethers.provider.send("evm_mine", []);
-    const blockNumber = await ethers.provider.getBlockNumber();
-
-    const storageSlot = ethers.keccak256(
-      ethers.AbiCoder.defaultAbiCoder().encode(
-        ["address", "uint256"],
-        [agentAddr, MAPPING_SLOT]
-      )
-    );
-    const proof = await ethers.provider.send("eth_getProof", [
-      await mockScoreRegistry.getAddress(),
-      [storageSlot],
-      ethers.toQuantity(blockNumber),
-    ]);
-    const accountProofRlp = encodeProofNodes(proof.accountProof);
-    const storageProofRlp = encodeProofNodes(proof.storageProof[0].proof);
+    const { blockNumber, accountProofRlp, storageProofRlp } = await fetchProof(agentAddr);
 
     await expect(
       verifier.verifyAndCacheScore(
         await mockScoreRegistry.getAddress(),
         agentAddr,
-        MAPPING_SLOT,
+        SCORES_MAPPING_SLOT,
         accountProofRlp,
         storageProofRlp,
         blockNumber
@@ -187,16 +139,16 @@ describe("Storage Proof E2E", function () {
     await getProofAndVerify();
     await getProofAndVerify(agent2Addr);
 
-    expect(await verifier.getCachedScore(agentAddr)).to.equal(SCORE);
-    expect(await verifier.getCachedScore(agent2Addr)).to.equal(42);
+    expect(await verifier.verifiedScores(agentAddr)).to.equal(SCORE);
+    expect(await verifier.verifiedScores(agent2Addr)).to.equal(42);
   });
 
   it("should update cache when score changes and is re-verified", async function () {
     await getProofAndVerify();
-    expect(await verifier.getCachedScore(agentAddr)).to.equal(SCORE);
+    expect(await verifier.verifiedScores(agentAddr)).to.equal(SCORE);
 
     await mockScoreRegistry.setScore(agentAddr, 99);
     await getProofAndVerify();
-    expect(await verifier.getCachedScore(agentAddr)).to.equal(99);
+    expect(await verifier.verifiedScores(agentAddr)).to.equal(99);
   });
 });

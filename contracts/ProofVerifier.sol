@@ -57,7 +57,4 @@ contract ProofVerifier {
         emit ScoreVerified(agent, score, blockNumber);
     }
 
-    function getCachedScore(address agent) external view returns (uint256) {
-        return verifiedScores[agent];
-    }
 }

@@ -1,5 +1,6 @@
 import { ethers } from "hardhat";
 import { encodeProofNodes } from "../lib/rlp-utils";
+import { SCORES_MAPPING_SLOT } from "../lib/constants";
 
 async function main() {
   const L1_URL = "http://127.0.0.1:8545";
@@ -13,7 +14,7 @@ async function main() {
   const ORACLE_ADDR = process.env.ORACLE_ADDR!;
   const VERIFIER_ADDR = process.env.VERIFIER_ADDR!;
   const AGENT_ADDR = process.env.AGENT_ADDR!;
-  const MAPPING_SLOT = 0; // scores is the first state variable
+  const MAPPING_SLOT = SCORES_MAPPING_SLOT;
 
   // 1. Get latest block and state root from Chain A
   const block = await l1Provider.getBlock("latest");
@@ -77,7 +78,7 @@ async function main() {
   console.log(`Proof verified on Chain B! Gas used: ${receipt?.gasUsed}`);
 
   // 5. Read cached score
-  const cachedScore = await verifier.getCachedScore(AGENT_ADDR);
+  const cachedScore = await verifier.verifiedScores(AGENT_ADDR);
   console.log(`Cached score for ${AGENT_ADDR}: ${cachedScore}`);
 }
 
